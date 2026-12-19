@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/physics.test.ts"
   },
   "packageManager": "pnpm@11.5.2",
   "devDependencies": {
