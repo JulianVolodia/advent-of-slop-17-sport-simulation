@@ -34,7 +34,7 @@ export const WALL_FACTOR = 0.8; // side walls and ceiling of the court view
 // The visible court, in metres: the ball bounces off these walls and never leaves the picture.
 export const WALL_LEFT = -0.6;
 export const WALL_RIGHT = 5.4;
-export const WALL_TOP = 4.4;
+export const WALL_TOP = 5.4; // above the highest shot: at 9 m/s and 52° the apex is about 4.7 m
 
 export interface State {
   x: number;
@@ -188,20 +188,6 @@ export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 12): Trajectory {
       s = applyContact(s, -1, 0, e * BOARD_FACTOR, mu);
     }
 
-    // Side walls and ceiling of the view.
-    if (s.x - BALL_RADIUS < WALL_LEFT && s.vx < 0) {
-      s = { ...s, x: WALL_LEFT + BALL_RADIUS };
-      s = applyContact(s, 1, 0, e * WALL_FACTOR, mu);
-    }
-    if (s.x + BALL_RADIUS > WALL_RIGHT && s.vx > 0) {
-      s = { ...s, x: WALL_RIGHT - BALL_RADIUS };
-      s = applyContact(s, -1, 0, e * WALL_FACTOR, mu);
-    }
-    if (s.y + BALL_RADIUS > WALL_TOP && s.vy > 0) {
-      s = { ...s, y: WALL_TOP - BALL_RADIUS };
-      s = applyContact(s, 0, -1, e * WALL_FACTOR, mu);
-    }
-
     // Floor: the ball's centre is BALL_RADIUS above it.
     if (s.y <= BALL_RADIUS) {
       s = { ...s, y: BALL_RADIUS };
@@ -227,6 +213,9 @@ export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 12): Trajectory {
 
     points.push({ x: s.x, y: s.y, theta: s.theta });
     apex = Math.max(apex, s.y);
+
+    // The ball has left the view: the shot ends there, without a bounce off the edge.
+    if (s.x < WALL_LEFT || s.x > WALL_RIGHT || s.y > WALL_TOP) break;
 
     // Settled: on the floor, not moving, not spinning.
     if (s.y <= BALL_RADIUS + 1e-6 && Math.abs(s.vy) < 1e-3 && Math.abs(s.vx) < 0.02 && Math.abs(s.omega * BALL_RADIUS) < 0.02) break;

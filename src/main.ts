@@ -11,7 +11,7 @@ import {
 } from './physics';
 
 // Side view of a basketball free throw. Scale: pixels per metre; the court is drawn in metres.
-const WORLD = { left: -0.6, right: 5.4, bottom: -0.2, top: 4.4 };
+const WORLD = { left: -0.6, right: 5.4, bottom: -0.2, top: 5.4 };
 
 const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app in index.html');
