@@ -1,7 +1,17 @@
-import { HOOP_X, RIM_HEIGHT, RIM_RADIUS, simulate, type Shot, type Trajectory } from './physics';
+import {
+  BOARD_BOTTOM,
+  BOARD_TOP,
+  BOARD_X,
+  HOOP_X,
+  RIM_HEIGHT,
+  RIM_RADIUS,
+  simulate,
+  type Shot,
+  type Trajectory,
+} from './physics';
 
 // Side view of a basketball free throw. Scale: pixels per metre; the court is drawn in metres.
-const WORLD = { left: -0.6, right: 5.2, bottom: -0.2, top: 4.4 };
+const WORLD = { left: -0.6, right: 5.4, bottom: -0.2, top: 4.4 };
 
 const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app in index.html');
@@ -11,7 +21,7 @@ app.innerHTML = `
     <h1>Basketball free throw</h1>
     <p class="intro">Real gravity, air drag and backspin (Magnus effect). Set the release, then shoot.</p>
     <label>Release speed <output id="v-out"></output>
-      <input id="speed" type="range" min="5" max="9" step="0.05" value="7.3"></label>
+      <input id="speed" type="range" min="5" max="9" step="0.05" value="7.5"></label>
     <label>Launch angle <output id="a-out"></output>
       <input id="angle" type="range" min="35" max="75" step="0.5" value="52"></label>
     <label>Backspin <output id="s-out"></output>
@@ -93,12 +103,13 @@ function drawScene(traj: Trajectory | null, progress: number): void {
 
   // Backboard and rim.
   const k = scale(w, h);
-  const [bx, byTop] = toScreen(HOOP_X + 0.15, 3.45, w, h);
-  const [, byBottom] = toScreen(HOOP_X + 0.15, 2.9, w, h);
+  const [bx, byTop] = toScreen(BOARD_X, BOARD_TOP, w, h);
+  const [, byBottom] = toScreen(BOARD_X, BOARD_BOTTOM, w, h);
   ctx!.fillStyle = 'rgba(255,255,255,0.85)';
   ctx!.strokeStyle = '#444';
-  ctx!.fillRect(bx, byTop, 0.05 * k, byBottom - byTop);
-  ctx!.strokeRect(bx, byTop, 0.05 * k, byBottom - byTop);
+  ctx!.lineWidth = 2;
+  ctx!.fillRect(bx, byTop, 0.03 * k, byBottom - byTop);
+  ctx!.strokeRect(bx, byTop, 0.03 * k, byBottom - byTop);
 
   const [rimX, rimY] = toScreen(HOOP_X, RIM_HEIGHT, w, h);
   ctx!.strokeStyle = '#d2481e';

@@ -71,16 +71,78 @@ export function step(s: State, omega: number, dt: number): State {
   };
 }
 
+// Contacts. Coefficients of restitution: the fraction of normal speed kept after a bounce.
+export const BALL_TO_FLOOR_RESTITUTION = 0.82; // a 1.8 m drop rebounds to about 1.2 m, the usual spec range
+export const BALL_TO_BOARD_RESTITUTION = 0.65; // glass and frame backboard
+export const BALL_TO_RIM_RESTITUTION = 0.6; // steel rim
+export const FLOOR_TANGENTIAL_KEEP = 0.9; // share of horizontal speed kept per floor bounce (friction, approximate)
+export const RIM_TUBE_RADIUS = 0.0127; // radius of the steel rim tube, about 1 cm across
+// Backboard: its face is 0.381 m (15 in) behind the rim centre, 1.067 m tall, bottom edge 2.90 m above the floor.
+export const BOARD_X = HOOP_X + 0.381;
+export const BOARD_BOTTOM = 2.9;
+export const BOARD_TOP = 3.97;
+
 export interface Trajectory {
   points: { x: number; y: number }[];
-  scored: boolean; // ball passes down through the rim plane within the rim radius
+  scored: boolean; // ball passes down through the rim plane inside the rim
   apex: number; // highest point (m)
-  landingX: number | null; // where the ball first returns to the floor (y = 0), or null
-  time: number; // flight time until it lands or leaves the frame (s)
+  landingX: number | null; // where the ball first touches the floor, or null
+  bounces: number; // floor contacts before the ball comes to rest
+  time: number; // time until the ball is at rest, leaves the frame, or the limit is reached (s)
 }
 
-// Simulate until the ball hits the floor, goes far beyond the hoop, or time runs out.
-export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 6): Trajectory {
+// Bounce a ball off a surface with unit normal (nx, ny) when it is moving into it.
+function reflect(s: State, nx: number, ny: number, e: number): State {
+  const vn = s.vx * nx + s.vy * ny;
+  if (vn >= 0) return s;
+  return { ...s, vx: s.vx - (1 + e) * vn * nx, vy: s.vy - (1 + e) * vn * ny };
+}
+
+// Collisions after one integration step. Returns the new state and whether the ball contacted the floor.
+function collide(s: State): { state: State; floorHit: boolean; boardHit: boolean; rimHit: boolean } {
+  let st = { ...s };
+  let floorHit = false;
+  let boardHit = false;
+  let rimHit = false;
+
+  // Floor: the ball's centre is BALL_RADIUS above it.
+  if (st.y <= BALL_RADIUS && st.vy < 0) {
+    st.y = BALL_RADIUS;
+    st = reflect(st, 0, 1, BALL_TO_FLOOR_RESTITUTION);
+    st.vx *= FLOOR_TANGENTIAL_KEEP;
+    floorHit = true;
+  }
+
+  // Backboard: a vertical plane; only the part between BOARD_BOTTOM and BOARD_TOP is solid.
+  if (st.x + BALL_RADIUS >= BOARD_X && st.vx > 0 && st.y >= BOARD_BOTTOM - BALL_RADIUS && st.y <= BOARD_TOP + BALL_RADIUS) {
+    st.x = BOARD_X - BALL_RADIUS;
+    st = reflect(st, -1, 0, BALL_TO_BOARD_RESTITUTION);
+    boardHit = true;
+  }
+
+  // Rim: two contact points at the rim's ends, seen from the side.
+  for (const sign of [-1, 1]) {
+    const px = HOOP_X + sign * RIM_RADIUS;
+    const dx = st.x - px;
+    const dy = st.y - RIM_HEIGHT;
+    const dist = Math.hypot(dx, dy);
+    const contact = BALL_RADIUS + RIM_TUBE_RADIUS;
+    if (dist < contact && dist > 0) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      // Push the ball out to the surface, then bounce it.
+      st.x = px + nx * contact;
+      st.y = RIM_HEIGHT + ny * contact;
+      st = reflect(st, nx, ny, BALL_TO_RIM_RESTITUTION);
+      rimHit = true;
+    }
+  }
+
+  return { state: st, floorHit, boardHit, rimHit };
+}
+
+// Simulate the whole shot: flight, rim, backboard and floor bounces, until the ball settles or leaves the frame.
+export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 8): Trajectory {
   const rad = (shot.angleDeg * Math.PI) / 180;
   let s: State = {
     x: shot.x0,
@@ -93,26 +155,32 @@ export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 6): Trajectory {
   let apex = s.y;
   let scored = false;
   let landingX: number | null = null;
+  let bounces = 0;
   let t = 0;
-  const hoopX = HOOP_X;
 
   while (t < maxTime) {
+    const prevY = s.y;
     const next = step(s, omega, dt);
     t += dt;
-    // Rim plane crossing, going downward, inside the rim circle: a made basket.
-    if (s.y > RIM_HEIGHT && next.y <= RIM_HEIGHT && next.vy < 0) {
-      const frac = (s.y - RIM_HEIGHT) / (s.y - next.y);
-      const crossX = s.x + frac * (next.x - s.x);
-      if (Math.abs(crossX - hoopX) <= RIM_RADIUS) scored = true;
+    const hit = collide(next);
+    s = hit.state;
+
+    // Made basket: the ball moves down through the rim plane inside the rim circle.
+    if (prevY > RIM_HEIGHT && s.y <= RIM_HEIGHT && s.vy < 0 && Math.abs(s.x - HOOP_X) < RIM_RADIUS) {
+      scored = true;
     }
-    s = next;
+
+    if (hit.floorHit) {
+      bounces += 1;
+      if (landingX === null) landingX = s.x;
+    }
+
     points.push({ x: s.x, y: s.y });
     apex = Math.max(apex, s.y);
-    if (s.y <= 0) {
-      landingX = s.x;
-      break;
-    }
-    if (s.x > hoopX + 5) break;
+
+    // Settled on the floor: no longer bouncing and rolling slowly.
+    if (s.y <= BALL_RADIUS + 1e-6 && Math.abs(s.vy) < 0.3 && Math.abs(s.vx) < 0.3) break;
+    if (s.x > HOOP_X + 5 || s.x < -1) break;
   }
-  return { points, scored, apex, landingX, time: t };
+  return { points, scored, apex, landingX, bounces, time: t };
 }
