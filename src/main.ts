@@ -21,7 +21,7 @@ app.innerHTML = `
     <h1>Basketball free throw</h1>
     <p class="intro">Real gravity, air drag and backspin (Magnus effect). Set the release, then shoot.</p>
     <label>Release speed <output id="v-out"></output>
-      <input id="speed" type="range" min="5" max="9" step="0.05" value="7.5"></label>
+      <input id="speed" type="range" min="5" max="9" step="0.05" value="7"></label>
     <label>Launch angle <output id="a-out"></output>
       <input id="angle" type="range" min="35" max="75" step="0.5" value="52"></label>
     <label>Backspin <output id="s-out"></output>
