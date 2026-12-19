@@ -25,8 +25,16 @@ export const BOARD_TOP = 3.97;
 
 // How the surfaces change the ball's restitution: the ball's own value is multiplied by these factors.
 export const FLOOR_FACTOR = 1.0; // wooden court
+// Defaults from FIBA rules (2008 edition): a ball dropped from 1800 mm must rebound to 1200–1400 mm,
+// so e = sqrt(h / H) is 0.82–0.88; the page's default 0.85 is the middle of that range.
 export const BOARD_FACTOR = 0.8; // glass and frame backboard
 export const RIM_FACTOR = 0.73; // steel rim
+export const WALL_FACTOR = 0.8; // side walls and ceiling of the court view
+
+// The visible court, in metres: the ball bounces off these walls and never leaves the picture.
+export const WALL_LEFT = -0.6;
+export const WALL_RIGHT = 5.4;
+export const WALL_TOP = 4.4;
 
 export interface State {
   x: number;
@@ -134,7 +142,7 @@ export interface Trajectory {
 }
 
 // Simulate the whole shot: flight, rim, backboard and floor contacts, until the ball settles or leaves the frame.
-export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 8): Trajectory {
+export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 12): Trajectory {
   const rad = (shot.angleDeg * Math.PI) / 180;
   const e = shot.restitution;
   const mu = shot.friction;
@@ -180,6 +188,20 @@ export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 8): Trajectory {
       s = applyContact(s, -1, 0, e * BOARD_FACTOR, mu);
     }
 
+    // Side walls and ceiling of the view.
+    if (s.x - BALL_RADIUS < WALL_LEFT && s.vx < 0) {
+      s = { ...s, x: WALL_LEFT + BALL_RADIUS };
+      s = applyContact(s, 1, 0, e * WALL_FACTOR, mu);
+    }
+    if (s.x + BALL_RADIUS > WALL_RIGHT && s.vx > 0) {
+      s = { ...s, x: WALL_RIGHT - BALL_RADIUS };
+      s = applyContact(s, -1, 0, e * WALL_FACTOR, mu);
+    }
+    if (s.y + BALL_RADIUS > WALL_TOP && s.vy > 0) {
+      s = { ...s, y: WALL_TOP - BALL_RADIUS };
+      s = applyContact(s, 0, -1, e * WALL_FACTOR, mu);
+    }
+
     // Floor: the ball's centre is BALL_RADIUS above it.
     if (s.y <= BALL_RADIUS) {
       s = { ...s, y: BALL_RADIUS };
@@ -193,6 +215,8 @@ export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 8): Trajectory {
         s = { ...s, vy: 0 };
         s = applyFriction(s, 0, 1, s.mass * G * dt, mu); // the load over this step is m g dt
         s = rollingResistance(s, dt);
+        // Nearly still on the floor: stop it, so tiny back-and-forth rolling does not go on for ever.
+        if (Math.abs(s.vx) < 0.05 && Math.abs(s.omega * BALL_RADIUS) < 0.05) s = { ...s, vx: 0, omega: 0 };
       }
     }
 
@@ -206,7 +230,6 @@ export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 8): Trajectory {
 
     // Settled: on the floor, not moving, not spinning.
     if (s.y <= BALL_RADIUS + 1e-6 && Math.abs(s.vy) < 1e-3 && Math.abs(s.vx) < 0.02 && Math.abs(s.omega * BALL_RADIUS) < 0.02) break;
-    if (s.x > HOOP_X + 5 || s.x < -1) break;
   }
   return { points, scored, apex, landingX, bounces, time: t };
 }

@@ -29,7 +29,7 @@ app.innerHTML = `
     <label>Release height <output id="h-out"></output>
       <input id="height" type="range" min="1.8" max="2.6" step="0.01" value="2.1"></label>
     <label>Bounciness (restitution) <output id="e-out"></output>
-      <input id="bounce" type="range" min="0.3" max="0.95" step="0.01" value="0.82"></label>
+      <input id="bounce" type="range" min="0.3" max="0.95" step="0.01" value="0.85"></label>
     <label>Ball weight <output id="m-out"></output>
       <input id="mass" type="range" min="0.5" max="0.7" step="0.001" value="0.624"></label>
     <label>Friction <output id="f-out"></output>
@@ -134,6 +134,21 @@ function drawScene(traj: Trajectory | null, progress: number): void {
   ctx!.lineTo(rimX + RIM_RADIUS * k, rimY);
   ctx!.stroke();
 
+  // Release point: a dashed outline of the ball where the shot starts.
+  const [startX, startY] = toScreen(0, Number(height.value), w, h);
+  ctx!.save();
+  ctx!.setLineDash([4, 4]);
+  ctx!.strokeStyle = '#1d5fa8';
+  ctx!.lineWidth = 1.5;
+  ctx!.beginPath();
+  ctx!.arc(startX, startY, 0.1195 * k, 0, Math.PI * 2);
+  ctx!.stroke();
+  ctx!.setLineDash([]);
+  ctx!.fillStyle = '#1d5fa8';
+  ctx!.font = '12px system-ui, sans-serif';
+  ctx!.fillText('start', startX + 0.1195 * k + 4, startY + 4);
+  ctx!.restore();
+
   // Trajectory so far.
   if (traj !== null && traj.points.length > 1) {
     const n = Math.max(2, Math.floor(traj.points.length * progress));
@@ -211,6 +226,7 @@ function reset(): void {
 for (const input of [speed, angle, spin, height, bounce, friction, mass]) {
   input.addEventListener('input', () => {
     showSettings();
+    if (current === null) drawScene(null, 1); // move the start marker before the first shot
   });
 }
 $('shoot').addEventListener('click', shoot);
