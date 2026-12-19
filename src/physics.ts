@@ -35,6 +35,7 @@ export interface State {
   vy: number;
   omega: number; // angular velocity about the axis through the picture, rad/s, positive = backspin
   theta: number; // rotation angle of the ball, rad, for drawing
+  mass: number; // kg, constant for the whole shot
 }
 
 export interface Shot {
@@ -45,6 +46,7 @@ export interface Shot {
   y0: number; // release point, height (m)
   restitution: number; // ball's coefficient of restitution against the floor, 0 to 1
   friction: number; // sliding friction coefficient at contacts, 0 to 1
+  mass: number; // kg; official men's ball 0.624, women's 0.567
 }
 
 // Magnus lift coefficient from the spin parameter S = r * omega / v. The linear fit is an empirical
@@ -58,14 +60,14 @@ export function acceleration(s: State): { ax: number; ay: number } {
   const v = Math.hypot(s.vx, s.vy);
   if (v === 0) return { ax: 0, ay: -G };
   const area = Math.PI * BALL_RADIUS * BALL_RADIUS;
-  const drag = 0.5 * AIR_DENSITY * DRAG_COEFFICIENT * area * v; // divided by m and multiplied by v below
-  const ax = -(drag / BALL_MASS) * s.vx;
-  const ay = -G - (drag / BALL_MASS) * s.vy;
+  const drag = 0.5 * AIR_DENSITY * DRAG_COEFFICIENT * area * v; // divided by the mass and multiplied by v below
+  const ax = -(drag / s.mass) * s.vx;
+  const ay = -G - (drag / s.mass) * s.vy;
 
   // Magnus: lift perpendicular to velocity. For backspin the lift points to the left of the motion,
   // i.e. the direction (-vy, vx) normalised, which for a ball moving right is straight up.
   const spinParam = (BALL_RADIUS * s.omega) / v;
-  const lift = (0.5 * AIR_DENSITY * area * liftCoefficient(spinParam) * v * v) / BALL_MASS;
+  const lift = (0.5 * AIR_DENSITY * area * liftCoefficient(spinParam) * v * v) / s.mass;
   const sign = s.omega >= 0 ? 1 : -1;
   return { ax: ax + (sign * lift * -s.vy) / v, ay: ay + (sign * lift * s.vx) / v };
 }
@@ -98,9 +100,7 @@ export function step(s: State, dt: number): State {
 export function applyContact(s: State, nx: number, ny: number, e: number, mu: number): State {
   const vn = s.vx * nx + s.vy * ny;
   if (vn >= 0) return s;
-  const m = BALL_MASS;
-  const r = BALL_RADIUS;
-  const I = BALL_INERTIA;
+  const m = s.mass;
   const jn = -(1 + e) * vn * m; // normal impulse
   const bounced = { ...s, vx: s.vx + (jn / m) * nx, vy: s.vy + (jn / m) * ny };
   return applyFriction(bounced, nx, ny, jn, mu);
@@ -108,9 +108,9 @@ export function applyContact(s: State, nx: number, ny: number, e: number, mu: nu
 
 // Friction at a contact with normal (nx, ny) and normal impulse jn: stops the slip if it can, else slides.
 export function applyFriction(s: State, nx: number, ny: number, jn: number, mu: number): State {
-  const m = BALL_MASS;
+  const m = s.mass;
   const r = BALL_RADIUS;
-  const I = BALL_INERTIA;
+  const I = (2 / 3) * m * r * r; // hollow sphere
   const tx = ny; // tangent, perpendicular to the normal
   const ty = -nx;
   const ut = s.vx * tx + s.vy * ty + s.omega * r; // slip velocity at the contact point along the tangent
@@ -145,6 +145,7 @@ export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 8): Trajectory {
     vy: shot.speed * Math.sin(rad),
     omega: 2 * Math.PI * shot.spinRps,
     theta: 0,
+    mass: shot.mass,
   };
   const points = [{ x: s.x, y: s.y, theta: s.theta }];
   let apex = s.y;
@@ -190,7 +191,7 @@ export function simulate(shot: Shot, dt = 1 / 1000, maxTime = 8): Trajectory {
       } else {
         // Resting or rolling on the floor: no bounce, friction couples the slip, rolling resistance slows it.
         s = { ...s, vy: 0 };
-        s = applyFriction(s, 0, 1, BALL_MASS * G * dt, mu); // the load over this step is m g dt
+        s = applyFriction(s, 0, 1, s.mass * G * dt, mu); // the load over this step is m g dt
         s = rollingResistance(s, dt);
       }
     }

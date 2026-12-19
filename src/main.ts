@@ -30,6 +30,8 @@ app.innerHTML = `
       <input id="height" type="range" min="1.8" max="2.6" step="0.01" value="2.1"></label>
     <label>Bounciness (restitution) <output id="e-out"></output>
       <input id="bounce" type="range" min="0.3" max="0.95" step="0.01" value="0.82"></label>
+    <label>Ball weight <output id="m-out"></output>
+      <input id="mass" type="range" min="0.5" max="0.7" step="0.001" value="0.624"></label>
     <label>Friction <output id="f-out"></output>
       <input id="friction" type="range" min="0" max="1" step="0.05" value="0.5"></label>
     <div class="buttons">
@@ -58,6 +60,7 @@ const spin = $<HTMLInputElement>('spin');
 const height = $<HTMLInputElement>('height');
 const bounce = $<HTMLInputElement>('bounce');
 const friction = $<HTMLInputElement>('friction');
+const mass = $<HTMLInputElement>('mass');
 const canvas = $<HTMLCanvasElement>('court');
 const ctx = canvas.getContext('2d');
 if (ctx === null) throw new Error('Canvas not supported');
@@ -71,6 +74,7 @@ function shotFromInputs(): Shot {
     y0: Number(height.value),
     restitution: Number(bounce.value),
     friction: Number(friction.value),
+    mass: Number(mass.value),
   };
 }
 
@@ -81,6 +85,7 @@ function showSettings(): void {
   $('h-out').textContent = `${Number(height.value).toFixed(2)} m`;
   $('e-out').textContent = Number(bounce.value).toFixed(2);
   $('f-out').textContent = Number(friction.value).toFixed(2);
+  $('m-out').textContent = `${Number(mass.value).toFixed(3)} kg`;
 }
 
 // Map world metres to canvas pixels, keeping the aspect ratio and flipping y.
@@ -203,7 +208,7 @@ function reset(): void {
   drawScene(null, 1);
 }
 
-for (const input of [speed, angle, spin, height, bounce, friction]) {
+for (const input of [speed, angle, spin, height, bounce, friction, mass]) {
   input.addEventListener('input', () => {
     showSettings();
   });
