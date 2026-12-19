@@ -28,6 +28,10 @@ app.innerHTML = `
       <input id="spin" type="range" min="0" max="5" step="0.1" value="3"></label>
     <label>Release height <output id="h-out"></output>
       <input id="height" type="range" min="1.8" max="2.6" step="0.01" value="2.1"></label>
+    <label>Bounciness (restitution) <output id="e-out"></output>
+      <input id="bounce" type="range" min="0.3" max="0.95" step="0.01" value="0.82"></label>
+    <label>Friction <output id="f-out"></output>
+      <input id="friction" type="range" min="0" max="1" step="0.05" value="0.5"></label>
     <div class="buttons">
       <button id="shoot" type="button">Shoot</button>
       <button id="reset" type="button">Reset</button>
@@ -52,6 +56,8 @@ const speed = $<HTMLInputElement>('speed');
 const angle = $<HTMLInputElement>('angle');
 const spin = $<HTMLInputElement>('spin');
 const height = $<HTMLInputElement>('height');
+const bounce = $<HTMLInputElement>('bounce');
+const friction = $<HTMLInputElement>('friction');
 const canvas = $<HTMLCanvasElement>('court');
 const ctx = canvas.getContext('2d');
 if (ctx === null) throw new Error('Canvas not supported');
@@ -63,6 +69,8 @@ function shotFromInputs(): Shot {
     spinRps: Number(spin.value),
     x0: 0,
     y0: Number(height.value),
+    restitution: Number(bounce.value),
+    friction: Number(friction.value),
   };
 }
 
@@ -71,6 +79,8 @@ function showSettings(): void {
   $('a-out').textContent = `${Number(angle.value).toFixed(1)}°`;
   $('s-out').textContent = `${Number(spin.value).toFixed(1)} rev/s`;
   $('h-out').textContent = `${Number(height.value).toFixed(2)} m`;
+  $('e-out').textContent = Number(bounce.value).toFixed(2);
+  $('f-out').textContent = Number(friction.value).toFixed(2);
 }
 
 // Map world metres to canvas pixels, keeping the aspect ratio and flipping y.
@@ -136,10 +146,21 @@ function drawScene(traj: Trajectory | null, progress: number): void {
     const last = traj.points[Math.min(n - 1, traj.points.length - 1)];
     if (last !== undefined) {
       const [bxPix, byPix] = toScreen(last.x, last.y, w, h);
+      const radius = 0.1195 * k;
       ctx!.fillStyle = '#e0701f';
       ctx!.beginPath();
-      ctx!.arc(bxPix, byPix, 0.1195 * k, 0, Math.PI * 2);
+      ctx!.arc(bxPix, byPix, radius, 0, Math.PI * 2);
       ctx!.fill();
+      // Seam and a second stripe, both turning with the ball's rotation angle.
+      ctx!.strokeStyle = '#2b1606';
+      ctx!.lineWidth = Math.max(1.5, radius * 0.12);
+      for (const extra of [0, Math.PI / 2]) {
+        const a = last.theta + extra;
+        ctx!.beginPath();
+        ctx!.moveTo(bxPix + radius * Math.cos(a), byPix - radius * Math.sin(a));
+        ctx!.lineTo(bxPix - radius * Math.cos(a), byPix + radius * Math.sin(a));
+        ctx!.stroke();
+      }
     }
   }
 }
@@ -182,7 +203,7 @@ function reset(): void {
   drawScene(null, 1);
 }
 
-for (const input of [speed, angle, spin, height]) {
+for (const input of [speed, angle, spin, height, bounce, friction]) {
   input.addEventListener('input', () => {
     showSettings();
   });
