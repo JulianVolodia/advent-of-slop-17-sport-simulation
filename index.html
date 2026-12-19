@@ -3,20 +3,42 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My Advent of AI Slop entry</title>
-    <meta name="description" content="Made for Advent of AI Slop, December 2026." />
+    <title>Basketball free throw: physics simulation</title>
+    <meta name="description" content="A physically based basketball free throw: gravity, air drag and backspin (Magnus effect), made for Advent of AI Slop, December 2026." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="My Advent of AI Slop entry" />
-    <meta property="og:description" content="Made for Advent of AI Slop, December 2026." />
+    <meta property="og:title" content="Basketball free throw: physics simulation" />
+    <meta property="og:description" content="A physically based basketball free throw: gravity, air drag and backspin (Magnus effect)." />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; color: #1d1d1b; background: #f4efe3; }
+      body { margin: 0; min-height: 100vh; }
+      #app { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 1.25rem; padding: 3.5rem 1.25rem 1.25rem; box-sizing: border-box; min-height: 100vh; }
+      .panel { display: flex; flex-direction: column; gap: 0.9rem; }
+      h1 { font-size: 1.35rem; margin: 0; }
+      .intro { margin: 0; font-size: 0.92rem; line-height: 1.4; color: #4a4a45; }
+      label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; font-size: 0.9rem; }
+      output { font-weight: 400; font-variant-numeric: tabular-nums; float: right; }
+      input[type="range"] { width: 100%; }
+      .buttons { display: flex; gap: 0.5rem; }
+      button { flex: 1; padding: 0.55rem 0.8rem; font: 600 0.95rem system-ui, sans-serif; border: 0; border-radius: 6px; background: #0f3b2d; color: #f6ecd6; cursor: pointer; }
+      button#reset { background: #d9cfb8; color: #1d1d1b; }
+      .readout { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.8rem; margin: 0; font-size: 0.9rem; }
+      .readout dt { color: #4a4a45; }
+      .readout dd { margin: 0; font-variant-numeric: tabular-nums; }
+      #result { font-weight: 700; }
+      #result.made { color: #1f7a3d; }
+      #result.missed { color: #b03a1c; }
+      #court { width: 100%; height: 100%; min-height: 420px; border-radius: 8px; background: #fbf8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+      @media (max-width: 760px) { #app { grid-template-columns: 1fr; } #court { min-height: 320px; } }
+    </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
     <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
-    <advent-badge day="1" name="Living fishtank"></advent-badge>
+    <advent-badge day="17" name="Sport simulation"></advent-badge>
     <main id="app"></main>
   </body>
 </html>
